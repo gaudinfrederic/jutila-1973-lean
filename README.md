@@ -3,6 +3,8 @@
 Formal reduction of the **Jutila (1973) moment conjecture** to six explicit
 classical analytic estimates, kernel-verified in Lean 4 / Mathlib.
 
+Companion Zenodo record (manuscript + artifact): `doi:10.5281/zenodo.24745418`.
+
 ## The artifact
 
 `gz_merged.lean` — 10 797 lines, single file, namespace

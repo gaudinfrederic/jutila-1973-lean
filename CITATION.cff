@@ -7,6 +7,9 @@ authors:
 version: 2.0.0
 date-released: 2026-12-01
 license: Apache-2.0
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.24745418
 keywords:
   - Jutila conjecture
   - Dirichlet characters
