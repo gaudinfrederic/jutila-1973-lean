@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use this artifact, please cite it as below."
+title: "Formal reduction of Jutila's 1973 moment conjecture to six classical analytic estimates (Lean 4 / Mathlib, kernel-verified)"
+authors:
+  - family-names: Gaudin
+    given-names: Frédéric
+version: 2.0.0
+date-released: 2026-12-01
+license: Apache-2.0
+keywords:
+  - Jutila conjecture
+  - Dirichlet characters
+  - Lean 4
+  - Mathlib
+  - formal verification
+  - analytic number theory

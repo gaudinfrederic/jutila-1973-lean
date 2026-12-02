@@ -1,0 +1,517 @@
+\documentclass[12pt]{article}
+\usepackage{amsmath,amssymb,amsthm,mathtools,hyperref}
+\usepackage[margin=1in]{geometry}
+\emergencystretch=3em
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\eps}{\varepsilon}
+\newcommand{\sums}{\sideset{}{^*}\sum}
+
+\title{Jutila's Conjecture for All Moments, Quadratic Theta Functions, and Twisted Riemann Series via Lean-Verified GRH}
+\author{Fr\'ed\'eric Gaudin}
+\date{December 2, 2026}
+
+\begin{document}
+
+\maketitle
+{\renewcommand{\thefootnote}{}%
+\footnotetext{\emph{2020 Mathematics Subject Classification:} 11L40, 11M06, 11N35, 11F27, 68V20.}%
+\footnotetext{\emph{Keywords:} Jutila conjecture, quadratic Dirichlet characters, moments of character sums, shifted moments of $L$-functions, theta functions, Lean 4.}}
+
+\begin{abstract}
+Using the Lean~4 formalization of the Generalized Riemann Hypothesis for Dirichlet $L$-functions (Alp\"oge, November~2026; \texttt{lsernau/grh-lean}, commit \texttt{72fead10}) together with shifted-moment estimates of Gao--Zhao and Munsch--Toma, we prove M.~Jutila's (1973) conjecture on moments of unsmoothed quadratic character sums for all real moments $2m > 0$ and all $X, Y \ge 2$, over the complete family $S(X)$ of primitive and imprimitive non-principal quadratic Dirichlet characters of modulus at most $X$. The proof extends the shifted-moment bounds to all six sign and congruence classes of fundamental discriminants and lifts them from primitive to imprimitive characters at the cost of a single power of $\log X$. As applications, we deduce multidimensional mixed moments, maximal and bounded-variation bounds on $S(X)$, exact-order estimates for all even moments of quadratic theta functions $\theta(1,\chi_d)$, and wavelet and Abel--Gaussian increment moments for the twisted quadratic Riemann series $R_{2,\chi_d}(x) = \sum_{n\ge 1} \chi_d(n) n^{-\alpha} e(n^2 x)$.
+\end{abstract}
+
+\section{Introduction and Main Results}
+
+Let $S(X)$ denote the set of all non-principal quadratic Dirichlet characters $\chi$ of modulus $q \le X$. Let $\mathcal{D}(X)$ (resp.\ $\mathcal{D}^+(X)$) be the set of fundamental discriminants $d$ satisfying $1 < |d| \le X$ (resp.\ $1 < d \le X$), with associated primitive Kronecker character $\chi_d(\cdot) = \bigl(\frac{d}{\cdot}\bigr)$. Throughout, a starred sum $\sums$ runs over fundamental discriminants $d \ne 1$.
+
+In 1973, Jutila~\cite{Jutila73a,Jutila73b} conjectured that for every integer $m \ge 1$, there exist constants $c_1(m), c_2(m) > 0$ such that for all $X, Y \ge 2$,
+\begin{equation}\label{eq:jutila}
+  \mathcal{S}_m(X, Y) := \sum_{\chi \in S(X)} \left|\sum_{n \le Y} \chi(n)\right|^{2m}
+  \;\le\; c_1(m)\, X Y^m (\log X)^{c_2(m)}.
+\end{equation}
+Unconditionally, \eqref{eq:jutila} was previously known only for $m = 1$: Jutila~\cite{Jutila73a} obtained $c_2(1) = 8$ and Armon~\cite[Theorem~2]{Armon99} the exponent $1$, both over quadratic discriminants $D = df^2$ with $|d|f^2 \le X$ (a family of cardinality $\asymp X$, whereas $|S(X)| \asymp X\log X$); for $m = 2$, Virtanen~\cite{Virtanen02} proved the bound $X^{1+\eps} Y^2$. Under the Generalized Riemann Hypothesis (GRH), Gao and Zhao~\cite{GaoZhao25a,GaoZhao25b} established smoothed and unsmoothed moment bounds for the subfamily $\chi_{8d_0}$ ($d_0 \le X$ odd squarefree), while Munsch and Toma~\cite{MunschToma25} obtained matching lower bounds and the sharp logarithmic exponent $k(k-1)/2$ for $k$-th moments ($k \ge 2$) of smoothed sums and theta functions over $\mathcal{D}^+(X)$.
+
+In November~2026, L.~Alp\"oge (with AI assistance from Claude) announced a formal Lean~4 proof of GRH for Dirichlet $L$-functions, checked at the kernel level in \texttt{lsernau/grh-lean} (commit \texttt{72fead10}) using only the standard Lean axioms.
+
+\begin{theorem}[Alp\"oge~\cite{Alpoge26}]\label{thm:GRH}
+For every integer $N \ge 1$, every complex Dirichlet character $\chi \pmod N$, and every $s \in \C$ with $\operatorname{Re}(s) > \frac{1}{2}$ and ($\chi \ne 1$ or $s \ne 1$), we have $L(s, \chi) \ne 0$.
+\end{theorem}
+
+Independent human peer review of~\cite{Alpoge26} is ongoing, though Theorem~\ref{thm:GRH} is verified by the Lean~4 kernel directly against Mathlib's definition of Dirichlet $L$-functions; regardless of its status, every result proved below holds as a classical implication from Theorem~\ref{thm:GRH}.
+
+\begin{theorem}\label{thm:jutila}
+Let $X, Y \ge 2$.
+\begin{enumerate}
+  \item For primitive characters, if $m > \frac{1+\sqrt{5}}{2}$ (in particular for every integer $m \ge 2$), then
+  \[
+    S_m^{\mathrm{prim}}(X, Y) := \sums_{0 < |d| \le X} \left|\sum_{n \le Y} \chi_d(n)\right|^{2m}
+    \;\ll_m\; X Y^m (\log X)^{2m^2 - m + 1}.
+  \]
+  For $0 < m \le \frac{1+\sqrt{5}}{2}$, one has $S_m^{\mathrm{prim}}(X, Y) \ll_m X Y^m (\log X)^{c(m)}$ with $c(1) = 1$~\cite[Theorem~2]{Armon99}, $c(m) = m$ for $0 < m \le 1$, and $c(m) = \frac{7}{2}m$ for $1 < m \le \frac{1+\sqrt{5}}{2}$.
+  \item Over the complete family $S(X)$, if $m > \frac{1+\sqrt{5}}{2}$, then
+  \[
+    \mathcal{S}_m(X, Y) := \sum_{\chi \in S(X)} \left|\sum_{n \le Y} \chi(n)\right|^{2m}
+    \;\ll_m\; X Y^m (\log X)^{2m^2 - m + 2}.
+  \]
+  In particular, \eqref{eq:jutila} holds for every real $m > 0$ and all $X, Y \ge 2$, with $c_2(1) = 2$ (which is best possible on $S(X)$, in contrast to $c(1) = 1$ on $\mathcal{D}(X)$) and $c_2(m) = 2m^2 - m + 2$ for every integer $m \ge 2$.
+\end{enumerate}
+\end{theorem}
+
+\begin{corollary}\label{cor:mixed}
+For every integer $D \ge 1$, every $\mathbf{m} = (m_1, \dots, m_D) \in \R_{>0}^D$, and all $X, Y_1, \dots, Y_D \ge 2$,
+\[
+  \sum_{\chi \in S(X)} \prod_{j=1}^D \left|\sum_{n \le Y_j} \chi(n)\right|^{2 m_j}
+  \;\ll_{\mathbf{m}}\; X \left(\prod_{j=1}^D Y_j^{m_j}\right) (\log X)^{C(\mathbf{m})},
+\]
+with $C(\mathbf{m}) \le 2M^2 - M + 2$ whenever $M := \sum_{j=1}^D m_j > \frac{1+\sqrt{5}}{2}$.
+\end{corollary}
+
+\begin{corollary}\label{cor:maximal-bv}
+For every real $m > 0$, there exist constants $c_1(m), c_2(m) > 0$, with $c_2(m) = 2m^2 - m + 2$ for $m > \frac{1+\sqrt{5}}{2}$ and $c_2(m) = 1 + \frac{7}{2}m$ for $0 < m \le \frac{1+\sqrt{5}}{2}$, such that for all $X, Y \ge 2$,
+\[
+  \sum_{\chi \in S(X)}
+  \Bigl(\max_{1 \le Z \le Y} \Bigl|\sum_{n \le Z} \chi(n)\Bigr|\Bigr)^{2m}
+  \;\le\; c_1(m)\, X Y^m (\log X)^{c_2(m)}.
+\]
+Consequently, for every complex sequence $(a_n)_{n \ge 1}$ with total variation $V_a(Y) := |a_{\lfloor Y\rfloor}| + \sum_{1 \le n < \lfloor Y\rfloor} |a_{n+1} - a_n|$ on $[1, Y]$,
+\[
+  \sum_{\chi \in S(X)} \Bigl|\sum_{n \le Y} a_n\,\chi(n)\Bigr|^{2m}
+  \;\le\; c_1(m)\, V_a(Y)^{2m}\, X Y^m (\log X)^{c_2(m)}.
+\]
+\end{corollary}
+
+\begin{theorem}\label{thm:theta}
+For every positive fundamental discriminant $d$, let $\theta(1, \chi_d) := \sum_{n \ge 1} \chi_d(n) e^{-\pi n^2/d}$. Then for every even integer $k \ge 2$ and all sufficiently large $X$,
+\[
+  \sums_{0 < d \le X} |\theta(1, \chi_d)|^k \;\asymp_k\; X^{1 + k/4} (\log X)^{\frac{k(k-1)}{2}},
+\]
+and the upper bound holds for every integer $k \ge 2$.
+\end{theorem}
+
+We also apply these bounds to the twisted quadratic Riemann series $R_{2,\chi_d}(x) := \sum_{n=1}^\infty \chi_d(n) n^{-\alpha} e(n^2 x)$, a character analogue of Riemann's series $\sum_{n \ge 1} n^{-\alpha} e(n^2 x)$. Let $\psi \in \mathcal{S}(\R)$ be a Meyer wavelet such that $\Phi(u) := \overline{\widehat{\psi}(u^2)} \in C_c^\infty((1,2))$ is non-negative and not identically zero, and define the quadratic shell wavelet transform at $x = 0$ by the finite sum
+\[
+  W_\psi(R_{2,\chi_d})(0; N^{-2}) := \sum_{n=1}^\infty \frac{\chi_d(n)}{n^\alpha}\,\Phi\!\left(\frac{n}{N}\right),
+\]
+which agrees with $\int_{\R} R_{2,\chi_d}(N^{-2} t)\,\overline{\psi(t)}\,dt$ by Fourier inversion whenever the series converges (for instance when $\alpha > 1$, or in the sense of distributions). Define also the Abel--Gaussian regularization $R_{2,\chi_d}^{\mathrm{Abel}}(y) := \sum_{n=1}^\infty \chi_d(n) n^{-\alpha} e^{-n^2 y}$ for $y \ge 0$.
+
+\begin{theorem}\label{thm:multifractal}
+Let $\alpha > \frac{1}{2}$ and $X \ge 2$.
+\begin{enumerate}
+  \item For every integer $k \ge 2$ and all $N \ge 2$,
+  \[
+    \frac{1}{X} \sums_{0 < d \le X} \bigl|W_\psi(R_{2,\chi_d})(0; N^{-2})\bigr|^k
+    \;\ll_{k,\alpha,\Phi}\; \bigl(N^{-2}\bigr)^{k \cdot \frac{2\alpha - 1}{4}} (\log X)^{\frac{k(k-1)}{2}}.
+  \]
+  If $k \ge 2$ is even and $X^\eps \ll N \ll X^{1-\delta}$ for fixed $\eps, \delta > 0$, then the matching lower bound also holds.
+  \item Assume $\frac{1}{2} < \alpha < \frac{5}{2}$ and $m \ge 1$ is an integer. Setting $\gamma(1) = \frac{1}{2}$ and $\gamma(m) = m - \frac{1}{2} + \frac{1}{2m}$ for $m \ge 2$, one has uniformly for $0 < y \le 1$,
+  \[
+    \frac{1}{X} \sums_{0 < |d| \le X} \bigl|R_{2,\chi_d}^{\mathrm{Abel}}(y) - R_{2,\chi_d}^{\mathrm{Abel}}(0)\bigr|^{2m}
+    \;\ll_{m,\alpha}\; y^{2m \cdot \frac{2\alpha - 1}{4}} (\log X)^{2m \gamma(m)}.
+  \]
+  When $\alpha = \frac{5}{2}$, the factor $y^{2m \cdot \frac{2\alpha-1}{4}} = y^{2m}$ is replaced by $y^{2m}(1 + \log(1/y))^{2m}$.
+\end{enumerate}
+\end{theorem}
+
+\begin{remark}
+For a single non-principal character $\chi \pmod q$, write $M(\chi) := \max_{t \ge 1} |\sum_{n \le t} \chi(n)|$. Theorem~\ref{thm:GRH} likewise makes unconditional Montgomery--Vaughan's bound $M(\chi) \ll \sqrt{q}\log\log q$~\cite{MV77} (which via~\cite{FrommGoldmakher19} implies cancellation in character sums of length $t > q^\eps$, whereas GRH directly reaches $t > (\log q)^{2+\eps}$) and Lamzouri--Mangerel's bound $M(\chi) \ll_g \sqrt{q}(\log\log q)^{1-\delta_g}(\log_3 q)^{-1/4}(\log_4 q)^{O(1)}$ for characters of fixed odd order $g \ge 3$~\cite{LamzouriMangerel22}. By contrast, improving the constant $2$ in Granville--Soundararajan's conjectural bound $\frac{e^\gamma}{\pi}$ for odd characters, or showing that the least quadratic non-residue $n_p$ modulo $p$ satisfies $n_p = o((\log p)^2)$, remains open.
+\end{remark}
+
+\begin{remark}\label{rem:lean-scope}
+A companion Lean~4 file (\texttt{gz\_merged.lean}, compiled over \texttt{lsernau/grh-lean}~\cite{Alpoge26} and Mathlib with no \texttt{sorry} and only the standard axioms \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}) verifies the deduction of the qualitative bound~\eqref{eq:jutila} for all real $m > 0$, all $X, Y \ge 2$, and the full family $S(X)$ (\texttt{jutila\_1973\_all\_m\_of\_atoms}) from Theorem~\ref{thm:GRH} and six explicit analytic hypotheses (\texttt{GZMergeAtoms}): the three six-class shifted $L$-moment bounds of~\S2, pointwise Perron and Mellin bounds on $[0, X]$ (using a piecewise-linear ramp in place of the smooth weight $\Phi_U$ below), and the short-edge $L^2$ bound (itself derived within the same file from Heath-Brown's sieve~\cite[Corollary~2]{HeathBrown95}). The Kronecker classification, P\'olya--Vinogradov via Gauss sums, the dyadic H\"older bridge, the Euler-product lift of~\S3, and H\"older interpolation for $0 < m \le \frac{1+\sqrt{5}}{2}$ are checked by Lean, while Lemmas~\ref{lem:six-classes}--\ref{lem:weak29}, the explicit exponents $c_2(m)$ in Theorem~\ref{thm:jutila}, and Corollaries~\ref{cor:mixed}--\ref{cor:maximal-bv} and Theorems~\ref{thm:theta}--\ref{thm:multifractal} are proved analytically in this manuscript.
+\end{remark}
+
+The paper is organized as follows. In Section~2, we partition $\mathcal{D}(X)$ into six sign and congruence classes $\mathcal{F}_1, \dots, \mathcal{F}_6$ indexed by odd squarefree integers $d_0$. Because the method of~\cite{GaoZhao25b} works directly with Dirichlet polynomials and never invokes the functional equation of $L(s, \chi_d)$, negative and positive discriminants are treated alike once smoothed orthogonality (Lemma~\ref{lem:six-classes}) and a weak $L$-moment bound (Lemma~\ref{lem:weak29}) are established on each class. Removing the smoothing on the odd classes $\mathcal{F}_1, \mathcal{F}_2$ meets a $2$-adic obstruction since Heath-Brown's quadratic large sieve~\cite[Corollary~2]{HeathBrown95} applies to odd Jacobi symbols; splitting $n = 2^v n'$ according to the parity of $v$ reduces the problem to two odd Jacobi sums while preserving the square condition $n_1 n_2 = \square$.
+
+In Section~3, we lift the primitive bounds to $S(X)$ by writing each $\chi \in S(X)$ of modulus $q = |d|r \le X$ via M\"obius inversion over $u \mid r$. Introducing the asymmetric weight $1 = u^{-1/(4m)} \cdot u^{1/(4m)}$ before applying H\"older's inequality isolates a multiplicative factor $f_m(r)$ whose $u$-sum converges for $m > \frac12$ and whose sum over $w = r/u \le X$ costs only one factor of $\log X$. Corollaries~\ref{cor:mixed} and~\ref{cor:maximal-bv} are also proved in Section~3, and Theorems~\ref{thm:theta} and~\ref{thm:multifractal} are deduced in Section~4.
+
+\section{Shifted Moments across All Fundamental Discriminants}
+
+Every fundamental discriminant $d \neq 1$ lies in one of six disjoint families parametrized by positive odd squarefree integers $d_0$:
+\[
+  \mathcal{F}_1 = \{d_0 \equiv 1 \pmod 4,\ d_0 > 1\},\quad
+  \mathcal{F}_2 = \{-d_0 : d_0 \equiv 3 \pmod 4\},\quad
+  \mathcal{F}_3 = \{4d_0 : d_0 \equiv 3 \pmod 4\},
+\]
+\[
+  \mathcal{F}_4 = \{-4d_0 : d_0 \equiv 1 \pmod 4\},\quad
+  \mathcal{F}_5 = \{8d_0\},\quad
+  \mathcal{F}_6 = \{-8d_0\},
+\]
+so that $\mathcal{D}(X) = \bigsqcup_{j=1}^6 \{d \in \mathcal{F}_j : |d| \le X\}$. Set $A(d) := \prod_{p \mid |d|} \bigl(1 - \frac{1}{2p}\bigr)$.
+
+\begin{lemma}\label{lem:six-classes}
+Let $\Psi \in C_c^\infty((0,\infty))$ be non-negative, $k \ge 0$, and $j \in \{1, \dots, 6\}$. For every integer $n = 2^a n_1 \ge 1$ ($n_1$ odd) and every $\eps > 0$,
+\[
+  \sums_{d \in \mathcal{F}_j} A(d)^{-k} \chi_d(n)\, \Psi\!\left(\frac{|d|}{X}\right)
+  \;=\; \delta_{n = \square}\, c_{j,k}(n)\, \widehat{\Psi}(1)\, X + O_{k,\eps}\!\left(X^{1/2 + \eps} n^{1/4 + \eps}\right),
+\]
+where $\delta_{n=\square} = 1$ if $n$ is a square and $0$ otherwise, and $c_{j,k}(n)$ satisfies $0 \le c_{j,k}(n) \ll_k 1$ uniformly in $n$, with $c_{j,k}(n) = 0$ whenever $j \ge 3$ and $2 \mid n$. When $k = 0$ and $n = \square$ (odd if $j \ge 3$), one has $c_{j,0}(n) = c_j \prod_{p \mid n_1} \frac{p}{p+1}$ for an explicit constant $c_j > 0$.
+\end{lemma}
+
+\begin{proof}
+Write $d = \eta_j d_0$ with $\eta_j \in \{1, -1, 4, -4, 8, -8\}$ and $d_0 > 0$ odd squarefree. For $j \le 4$ the congruence $d_0 \equiv \nu_j \pmod 4$ ($\nu_1 = \nu_4 = 1$, $\nu_2 = \nu_3 = -1$) is detected by $\frac12\bigl(\chi_{0,4}(d_0) + \nu_j \chi_{-4}(d_0)\bigr)$, while $j \in \{5,6\}$ carries no congruence condition. Note that $A(d)^{-k} = \kappa_j A(d_0)^{-k}$, where $\kappa_j := 1$ for $j \le 2$ and $\kappa_j := (4/3)^k$ for $j \ge 3$.
+
+Since $\chi_d(2) = \bigl(\frac{\eta_j}{2}\bigr)\chi_8(d_0)$ (with $\chi_8(d_0) := (-1)^{(d_0^2-1)/8}$ and $\bigl(\frac{\eta_j}{2}\bigr) = 0$ for even $\eta_j$) and $\chi_d(n_1) = \bigl(\frac{\eta_j}{n_1}\bigr)\bigl(\frac{d_0}{n_1}\bigr)$, we have
+\[
+  \chi_d(n) \;=\; \Bigl(\frac{\eta_j}{2}\Bigr)^{\!a}\Bigl(\frac{\eta_j}{n_1}\Bigr)\,\chi_8(d_0)^{a}\Bigl(\frac{d_0}{n_1}\Bigr),
+\]
+where $d_0 \mapsto \bigl(\frac{d_0}{n_1}\bigr)$ is already a Dirichlet character modulo $n_1$ for fixed odd $n_1$. If $j \ge 3$ and $a \ge 1$, the factor $\bigl(\frac{\eta_j}{2}\bigr)^a$ vanishes and setting $c_{j,k}(n) = 0$ settles the claim. Otherwise, expanding the congruence detector expresses the left-hand side of the lemma as a combination of at most two sums,
+\[
+  \kappa_j\Bigl(\frac{\eta_j}{2}\Bigr)^{\!a}\Bigl(\frac{\eta_j}{n_1}\Bigr)\sum_{e}\alpha_{j,e}
+  \sum_{(d_0,2)=1}\mu^2(d_0)\,A(d_0)^{-k}\,\psi_e(d_0)\Bigl(\frac{d_0}{n_1}\Bigr)\,\Psi\!\Bigl(\frac{|\eta_j|d_0}{X}\Bigr),
+\]
+where for $j \le 4$ we have $e \in \{0,1\}$, $\alpha_{j,e} := \frac12\nu_j^e$, and $\psi_e := \chi_{-4}^{e}\chi_8^{\,a\mathbf{1}_{j\le2}}$ modulo $8$, while for $j \in \{5,6\}$ there is a single term with $\alpha_{j,0} := 1$ and $\psi_0 := 1$.
+
+For each occurring $\psi = \psi_e$, let $\rho := \psi\,\bigl(\frac{\cdot}{n_1}\bigr)$, a Dirichlet character on odd integers of conductor dividing $8n_1$. For $\operatorname{Re}(s) > 1$,
+\[
+  D_{n,\psi}(s) \;:=\; \sum_{(d_0,2)=1}\frac{\mu^2(d_0)\,A(d_0)^{-k}\,\rho(d_0)}{d_0^{s}}
+  \;=\; L^{(2)}(s,\rho)\,P_{n,\psi}(s),
+\]
+where $L^{(2)}$ denotes $L(s,\rho)$ without its Euler factor at $p = 2$, and
+\[
+  P_{n,\psi}(s) \;:=\; \prod_{p>2}\Bigl(1-\frac{\rho(p)}{p^s}\Bigr)\Bigl(1+\frac{A(p)^{-k}\rho(p)}{p^s}\Bigr)
+  \;=\; \prod_{p>2}\Bigl(1+\frac{(A(p)^{-k}-1)\,\rho(p)}{p^s}-\frac{A(p)^{-k}\rho(p)^2}{p^{2s}}\Bigr).
+\]
+Since $A(p)^{-k}-1 = \frac{k}{2p} + O_k(p^{-2})$ and $|\rho(p)| \le 1$, each local factor is $1 + O_k\bigl(p^{-1-\sigma} + p^{-2\sigma}\bigr)$ for $\sigma := \operatorname{Re}(s)$. Hence $P_{n,\psi}$ is holomorphic on $\operatorname{Re}(s) > \frac12$ and satisfies $|P_{n,\psi}(s)| \ll_{k,\eps} 1$ on $\operatorname{Re}(s) \ge \frac12 + \eps$, uniformly in $n$ and $\psi$.
+
+The series $D_{n,\psi}(s)$ has a pole at $s = 1$ if and only if $\rho$ is principal on odd integers. If $n_1$ is not a square, the Jacobi symbol $\bigl(\frac{\cdot}{n_1}\bigr)$ is non-trivial on $(\Z/n_1\Z)^\times$: picking a unit $s$ with $\bigl(\frac{s}{n_1}\bigr) = -1$ and, by the Chinese remainder theorem and Dirichlet's theorem, a prime $p \equiv 1 \pmod 8$ with $p \equiv s \pmod{n_1}$, we obtain $p \nmid 8n_1$ and $\rho(p) = -1$, so $\rho$ is non-principal. If $n_1$ is a square, then $\bigl(\frac{d_0}{n_1}\bigr) = \mathbf{1}_{(d_0,n_1)=1}$ on odd $d_0$, and CRT implies that $\rho$ is principal if and only if $\psi$ is principal on $(\Z/8\Z)^\times$. Since $\{1, \chi_{-4}, \chi_8, \chi_{-8}\}$ separates the four odd classes modulo $8$, $\psi_e = \chi_{-4}^e\chi_8^{a\mathbf{1}_{j\le2}}$ is principal precisely when $e = 0$ and either $j \ge 3$ or $2 \mid a$. Thus a pole occurs if and only if $n = \square$ (odd when $j \ge 3$), and comes from a single term with $\alpha_{j,0} = \frac12$ ($j \le 4$) or $1$ ($j \ge 5$). In that case,
+\[
+  L^{(2)}(s,\rho) \;=\; \zeta(s)\,\bigl(1-2^{-s}\bigr)\prod_{p \mid n_1}\bigl(1-p^{-s}\bigr),
+  \qquad
+  \operatorname*{Res}_{s=1}D_{n,\psi}(s) \;=\; \frac12\prod_{p \mid n_1}\Bigl(1-\frac1p\Bigr)\,P_{n_1,k}(1),
+\]
+where
+\[
+  P_{n_1,k}(1) \;:=\; \prod_{\substack{p>2\\p\nmid n_1}}\Bigl(1-\frac1p\Bigr)\Bigl(1+\frac{A(p)^{-k}}{p}\Bigr)
+  \;=\; \prod_{\substack{p>2\\p\nmid n_1}}\Bigl(1 + \frac{A(p)^{-k}-1}{p} - \frac{A(p)^{-k}}{p^2}\Bigr) \;\in\; [c_k,\,C_k]
+\]
+is bounded away from $0$ and $\infty$ solely in terms of $k$.
+
+By Mellin inversion, $\Psi\bigl(\frac{|\eta_j|d_0}{X}\bigr) = \frac{1}{2\pi i}\int_{(2)}\widehat{\Psi}(s)\bigl(\frac{X}{|\eta_j|d_0}\bigr)^s ds$ with $|\widehat{\Psi}(\sigma+it)| \ll_{\Psi,B,\sigma}(1+|t|)^{-B}$. Shifting the contour to $\operatorname{Re}(s) = \frac12+\eps$ as in~\cite[Lemma~2.4]{GaoZhao25b} captures the residue at $s = 1$ when present. Along $\operatorname{Re}(s) = \frac12+\eps$, the convexity bound gives $|L^{(2)}(\frac12+\eps+it,\rho)| \le 2\,|L(\frac12+\eps+it,\rho)| \ll_\eps \bigl(n_1(1+|t|)\bigr)^{1/4+\eps}$, since factoring $L(s,\rho)$ through its primitive character of conductor $\le 8n_1$ introduces at most a factor $2^{\omega(8n_1)} \ll_\eps n_1^\eps$. Each shifted integral is therefore $O_{k,\eps}\bigl(X^{1/2+\eps}n_1^{1/4+\eps}\bigr)$.
+
+When $n = \square$ (odd if $j \ge 3$), we have $n_1 \equiv 1 \pmod 8$, so $\bigl(\frac{\eta_j}{n_1}\bigr) = 1$, and for $j \le 2$ also $\bigl(\frac{\eta_j}{2}\bigr)^a = 1$. Multiplying the residue $\widehat{\Psi}(1)\,\frac{X}{|\eta_j|}\,\operatorname*{Res}_{s=1}D_{n,\psi}(s)$ by $\kappa_j \alpha_{j,0}$ yields
+\[
+  c_{j,k}(n) \;=\; \frac{\kappa_j\,\alpha_{j,0}}{2\,|\eta_j|}\prod_{p \mid n_1}\Bigl(1-\frac1p\Bigr)\,P_{n_1,k}(1),
+\]
+so that
+\[
+  c_{1,k}(n) = c_{2,k}(n) = \frac14\prod_{p \mid n_1}\frac{p-1}{p}\,P_{n_1,k}(1),
+  \qquad
+  c_{3,k}(n) = \cdots = c_{6,k}(n) = \frac{(4/3)^{k}}{16}\prod_{p \mid n_1}\frac{p-1}{p}\,P_{n_1,k}(1),
+\]
+which gives $0 \le c_{j,k}(n) \ll_k 1$. For $k = 0$, $P_{n_1,0}(1) = \frac{4}{3\zeta(2)}\prod_{p \mid n_1}(1-p^{-2})^{-1}$, whence
+\[
+  c_{j,0}(n) \;=\; \frac{\alpha_{j,0}}{2\,|\eta_j|\,\zeta^{(2)}(2)}\prod_{p \mid n_1}\frac{p}{p+1}
+  \qquad (n = \square),
+\]
+with $\zeta^{(2)}(2) = \frac34\zeta(2)$ (e.g.\ $c_{1,0}(n) = \frac{1}{3\zeta(2)}\prod_{p \mid n_1}\frac{p}{p+1}$). Finally, since $n_1 \le n$, the error is $O_{k,\eps}(X^{1/2+\eps} n^{1/4+\eps})$ for all $n \ge 1$, and excluding $d_0 = 1$ in $\mathcal{F}_1$ alters the sum by at most $\Psi(1/X) = O(1)$, which is absorbed into the error.
+\end{proof}
+
+To avoid quoting Harper's sharp bound~\cite[Lemma~2.9]{GaoZhao25b} outside $\mathcal{F}_5$, we establish a weaker moment estimate valid on every class $\mathcal{F}_j$; it suffices for both applications in~\cite{GaoZhao25b}, namely~(3.13)--(3.15) (where the exceptional set $S(0)$ has measure $\ll X e^{-(\log\log X)^2/20}$) and~(6.7) (where any fixed power of $\log X$ is acceptable).
+
+\begin{lemma}\label{lem:weak29}
+Assume Theorem~\ref{thm:GRH}. Let $j \in \{1, \dots, 6\}$, let $\Psi \in C_c^\infty((0,\infty))$ be non-negative, and fix $A, Q > 0$. Then for all large $X$, uniformly for $\sigma \in [\frac{1}{2}, 2]$ and $|t| \le X^Q$,
+\[
+  \sums_{d \in \mathcal{F}_j} \Psi\!\left(\frac{|d|}{X}\right) \bigl|L(\sigma + it, \chi_d)\bigr|^{2A}
+  \;\ll_{A,Q,\Psi}\; X (\log X)^{C_1(A,Q)},
+\]
+where $C_1(A,Q) := 2A \cdot \max\bigl(160(Q+1),\, 4\, e^{480A(Q+1)}\bigr)$. The unsmoothed sum over $d \in \mathcal{F}_j$, $|d| \le X$, is $\ll_{A,Q} X(\log X)^{C_1(A,2Q)}$, and by the AM--GM inequality both bounds extend to products $\prod_{i=1}^k |L(\sigma + it_i, \chi_d)|^{2a_i}$ with $|t_i| \le X^Q$ at $A := a_1 + \cdots + a_k$.
+\end{lemma}
+
+\begin{proof}
+For $\sigma \in [\frac32, 2]$ we have $|L(\sigma+it,\chi_d)| \le \zeta(\frac32) < 3$, so assume $\sigma \in [\frac12, \frac32]$. By Munsch~\cite[Proposition~2.3]{Munsch17} (see also~\cite[Lemma~2.6]{GaoZhao25b}), for every $x \ge 2$ and $\sigma' := \frac{1}{2} + \max\bigl(\sigma - \frac12, \frac{1}{\log x}\bigr)$,
+\[
+  \log|L(\sigma + it, \chi_d)|
+  \;\le\; \sum_{n \le x} \frac{\Lambda(n)\,\operatorname{Re}\bigl(\chi_d(n) n^{-it}\bigr)}{n^{\sigma'} \log n}\,\frac{\log(x/n)}{\log x}
+  + \frac{\log |d| + \log^+|t|}{\log x} + O(1).
+\]
+The prime powers $p^e$ ($e \ge 2$) contribute at most $\frac{1}{2}\log\log x + O(1)$, the prime $p = 2$ contributes $O(1)$, and on the support of $\Psi(|d|/X)$ we have $\log|d| + \log^+|t| \le (Q+1)\log X + O_\Psi(1)$. Hence
+\[
+  \log|L(\sigma + it, \chi_d)| \;\le\; P(d;x) + \frac12\log\log x + \frac{(Q+1)\log X}{\log x} + K(Q,\Psi),
+  \qquad
+  P(d;x) := \sum_{3 \le p \le x} \frac{c_p\, \chi_d(p)}{\sqrt{p}},
+\]
+with real coefficients $c_p = p^{-(\sigma'-1/2)}\,\frac{\log(x/p)}{\log x}\,\cos(t\log p) \in [-1, 1]$.
+
+For any integer $r \ge 1$, expanding $P(d;x)^{2r}$ and applying Lemma~\ref{lem:six-classes} with $k = 0$ to each tuple $(p_1, \dots, p_{2r})$ of product $n := p_1 \cdots p_{2r} \le x^{2r}$ gives
+\[
+  \sums_{d \in \mathcal{F}_j} \Psi\!\left(\frac{|d|}{X}\right) P(d;x)^{2r}
+  \;=\; \sum_{3 \le p_1, \dots, p_{2r} \le x} \frac{\prod_i c_{p_i}}{\sqrt{n}}
+  \Bigl(\delta_{n=\square}\, c_{j,0}(n)\,\widehat{\Psi}(1)\, X + O_{\Psi,\eps}\bigl(X^{1/2+\eps} n^{1/4+\eps}\bigr)\Bigr).
+\]
+Every tuple with $n = \square$ admits one of the $(2r-1)!! \le (2r)^r$ pairings into equal primes. Since $c_{j,0}(n) < 1$, $|c_p| \le 1$, and $\sum_{3 \le p \le x} \frac1p \le 2\log\log X$ for $2 \le x \le X$ and large $X$, the main term is at most $\widehat{\Psi}(1) X (4r\log\log X)^r$. Using $\sum_{3 \le p \le x} p^{-1/4+\eps} \le x$ with $\eps = \frac{1}{10}$, the error term is $\ll_\Psi X^{3/5} x^{2r}$, so
+\[
+  \sums_{d \in \mathcal{F}_j} \Psi\!\left(\frac{|d|}{X}\right) P(d;x)^{2r} \;\ll_{\Psi}\; X \bigl(4 r \log\log X\bigr)^r + X^{3/5} x^{2r}.
+\]
+
+Let $C_0 := \max\bigl(160(Q+1),\, 4\, e^{480A(Q+1)}\bigr)$, $V_0 := C_0 \log\log X$, and $V_{\max} := (Q+1)\log X$. For $V_0 \le V \le V_{\max}$, choose $\log x = \frac{4(Q+1)\log X}{V}$ and $r := \bigl\lceil \frac{V}{160(Q+1)} \bigr\rceil$, so that $\frac{V}{160(Q+1)} \le r \le \frac{V}{80(Q+1)}$. Then $\frac{(Q+1)\log X}{\log x} = \frac{V}{4}$ and, for large $X$, $\frac12\log\log x + K(Q,\Psi) \le \frac{V}{4}$; hence $|L(\sigma+it,\chi_d)| \ge e^V$ forces $P(d;x) \ge V/2$. By Markov's inequality,
+\[
+  \mu(V) \;:=\!\! \sums_{\substack{d \in \mathcal{F}_j \\ |L(\sigma+it,\chi_d)| \ge e^V}} \Psi\!\left(\frac{|d|}{X}\right)
+  \;\ll_{\Psi}\; X\left(\frac{16\, r\log\log X}{V^2}\right)^{\!r} + X^{3/5} x^{2r} \Bigl(\frac{V}{2}\Bigr)^{-2r}.
+\]
+In the first term, $\frac{16r}{V^2} \le \frac{1}{5(Q+1)V}$ and $\frac{5(Q+1)V}{\log\log X} \ge 5(Q+1)C_0 \ge e^{480A(Q+1)}$, so it is at most $X \exp\bigl(-\frac{V}{160(Q+1)}\cdot 480A(Q+1)\bigr) = X e^{-3AV}$. In the second term, $x^{2r} = X^{8r(Q+1)/V} \le X^{1/10}$ and $\log(V/2) \ge 240A(Q+1)$ (for $\log\log X \ge 1$), giving $X^{3/5} x^{2r}(V/2)^{-2r} \le X^{7/10} e^{-3AV}$. Thus $\mu(V) \ll_\Psi X e^{-3AV}$ for $V_0 \le V \le V_{\max}$.
+
+Taking $x = (\log X)^{3/2}$ in the pointwise bound gives $P(d;x) \ll (\log X)^{3/4}$ and $\log|L| \le \frac{2(Q+1)\log X}{3\log\log X} + O((\log X)^{3/4}) < V_{\max}$ for large $X$, so $\mu(V) = 0$ for $V \ge V_{\max}$. Writing $|L|^{2A} = \int_{-\infty}^{\log|L|} 2A e^{2AV}\,dV$ for $|L| > 0$ (both sides vanishing if $L = 0$), Fubini's theorem gives
+\[
+  \sums_{d\in\mathcal{F}_j} \Psi\!\left(\frac{|d|}{X}\right) |L(\sigma+it,\chi_d)|^{2A}
+  = \int_{-\infty}^{\infty} 2A e^{2AV} \mu(V)\, dV
+  \ll_{\Psi} X\!\!\int_{-\infty}^{V_0}\!\! 2A e^{2AV} dV \;+\; X\!\!\int_{V_0}^{V_{\max}}\!\! 2A e^{-AV} dV
+  \;\ll_{\Psi}\; X(\log X)^{2AC_0} + X,
+\]
+which proves the smoothed bound with $C_1(A,Q) = 2AC_0$.
+
+To remove $\Psi$, fix $\Psi_0 \in C_c^\infty([\frac14, 2])$ with $\Psi_0 \equiv 1$ on $[\frac12, 1]$. For $|d| \le X^{1/2}$, Lindel\"of's hypothesis under GRH~\cite[Corollary~5.20]{IK04} with exponent $\eta := \frac{1}{4A(2Q+1)}$ yields $|L(\sigma+it,\chi_d)|^{2A} \ll_{A,Q} X^{1/4}$, contributing $\ll_{A,Q} X^{3/4}$. Covering $X^{1/2} < |d| \le X$ by dyadic intervals at scales $X_m = X/2^m > X^{1/2}$ (where $|t| \le X^Q < X_m^{2Q}$) and summing the smoothed bound at $(X_m, 2Q)$ over $m$ yields $\ll_{A,Q} X(\log X)^{C_1(A,2Q)}$.
+\end{proof}
+
+\begin{proposition}\label{prop:prim}
+Under Theorem~\ref{thm:GRH}, Theorem~\ref{thm:jutila}(1) holds uniformly for all $X, Y \ge 2$.
+\end{proposition}
+
+\begin{proof}
+We treat three ranges of $(X, Y)$.
+
+\emph{Case 1: $Y \ge X$.} By Armon~\cite[Theorem~1]{Armon99} (extended from integer to real $m > 0$ by H\"older's inequality, cf.~\cite[Remark~5]{MunschToma25}),
+\[
+  S_m^{\mathrm{prim}}(X, Y) \;\ll_m\; X^{m+1} \;\le\; X Y^m.
+\]
+
+\emph{Case 2: $2 \le Y \le Y_0(m)$ or $2 \le X \le X_0(m)$.} Since $\chi_d$ has period $|d|$ and vanishing sum over a complete period, $|\sum_{n \le Y} \chi_d(n)| \le \min(Y, |d|)$. Thus $S_m^{\mathrm{prim}}(X,Y) \le X Y_0(m)^{2m} \ll_m X Y^m$ in the first range, and $S_m^{\mathrm{prim}}(X,Y) \le X_0(m)^{2m+1} \ll_m X Y^m$ in the second.
+
+\emph{Case 3: $Y_0(m) \le Y \le X$ and $X \ge X_0(m)$ with $m > \frac{1+\sqrt{5}}{2}$.} Fix $j \in \{1, \dots, 6\}$ and replace~\cite[Lemma~2.4]{GaoZhao25b} by Lemma~\ref{lem:six-classes} throughout~\cite[\S3--\S6]{GaoZhao25b}. In~\cite[Lemma~2.7]{GaoZhao25b}, the prime $p = 2$ contributes $O(1)$ to $\log|L(\sigma + it, \chi_d)|$, and on $\mathcal{F}_1, \mathcal{F}_2$ the principal terms over even squares are absorbed by $|1 \pm 2^{-s}|^{-1} = O(1)$ since $|h(n)| \le 1$ at $p = 2$; hence Proposition~2.8, Theorem~1.1, and Corollary~1.2 of~\cite{GaoZhao25b} hold on each $\mathcal{F}_j$. Both applications of~\cite[Lemma~2.9]{GaoZhao25b} (in~(3.13)--(3.15) and in~(6.7)) are supplied by Lemma~\ref{lem:weak29}. Since the argument of~\cite{GaoZhao25b} never uses the functional equation or $\Gamma$-factors, $d < 0$ is handled identically to $d > 0$, and because $d = 1 \notin \mathcal{F}_1$, no pole at $s = 1$ enters~\cite[(6.5)]{GaoZhao25b}.
+
+To remove the smoothing as in~\cite[Lemma~4.3]{GaoZhao25b}, recall that Heath-Brown's quadratic large sieve~\cite[Corollary~2]{HeathBrown95} applies to sums $\sum_{d_0 \text{ odd}} \bigl|\sum_{n' \text{ odd}} b_{n'}\bigl(\frac{n'}{d_0}\bigr)\bigr|^2$. On the even classes $\mathcal{F}_3, \dots, \mathcal{F}_6$, even $n$ vanish and for odd $n$ we have $\chi_d(n) = \eps_j(n)\bigl(\frac{n}{d_0}\bigr)$ after splitting $d_0 \bmod 4$ on $\mathcal{F}_5, \mathcal{F}_6$ (where $d_0 = |d|/4$ or $|d|/8$ and $|\eps_j(n)| = 1$), so~\cite[Corollary~2]{HeathBrown95} applies directly to $a_n' = a_n \eps_j(n)$. On the odd classes $\mathcal{F}_1, \mathcal{F}_2$, we have $d \equiv 1 \pmod 4$, $|\chi_d(2)| = 1$, $\chi_d(4) = 1$, and $\chi_d(n') = \bigl(\frac{n'}{|d|}\bigr)$ for odd $n'$. Splitting $n = 2^v n'$ ($n'$ odd) by the parity of $v$ gives
+\[
+  \left|\sum_n a_n \chi_d(n)\right|^2
+  \;\le\; 2\left|\sum_{n' \text{ odd}}\Bigl(\sum_{k \ge 0} a_{4^k n'}\Bigr)\Bigl(\frac{n'}{|d|}\Bigr)\right|^2
+  + 2\left|\sum_{n' \text{ odd}}\Bigl(\sum_{k \ge 0} a_{2\cdot 4^k n'}\Bigr)\Bigl(\frac{n'}{|d|}\Bigr)\right|^2.
+\]
+Applying~\cite[Corollary~2]{HeathBrown95} to each term with $b_{n'}^{(0)} = \sum_k a_{4^k n'}$ and $b_{n'}^{(1)} = \sum_k a_{2\cdot4^k n'}$, and noting that $4^{k_1+k_2} n'_1 n'_2$ (resp.\ $4^{k_1+k_2+1} n'_1 n'_2$) is a square if and only if $n'_1 n'_2$ is, we recover the bound in terms of $\sum_{mn=\square} |a_m a_n|$ up to a factor of $4$. Applying~\cite[Lemma~4.2]{GaoZhao25b} at exponent $4m - 2 \ge 2$ with $k = 1$ (valid since $1 \le k \le 4m-3$ in~\cite[Proposition~5.1]{GaoZhao25b}; note the misprint $2m$ for $4m-2$ below~(6.3) of~\cite{GaoZhao25b}) yields $\sum_{d \in \mathcal{F}_j} |\sum_{n \le Y} \chi_d(n)(1 - \Phi_U(n/Y))|^{2m} \ll_m X Y^m$, while taking $k = 2$ in~\cite[Lemma~4.2]{GaoZhao25b} gives $S_m^{\mathrm{prim}}(X, Y) \ll_m X Y^m (\log X)^{2m^2 - m + 1}$.
+
+Four technical points in~\cite[\S4--\S6]{GaoZhao25b} deserve explicit verification:
+\begin{enumerate}
+  \item[(i)] We choose $\Phi_U \in C^\infty([0,\infty))$ with $\Phi_U(t) = 1$ on $[0, 1 - 1/U]$, $\Phi_U(t) = 0$ for $t \ge 1$, and $|\Phi_U^{(j)}| \ll_j U^j$. Unlike a weight vanishing near $0$, this leaves no left-edge error from $n \le Y/U$ in~(6.2). Since $\operatorname{supp}(\Phi_U') \subset [1-1/U, 1]$, integrating by parts $E \ge 1$ times yields, uniformly for $\operatorname{Re}(s) \ge \frac12$,
+  \[
+    \widehat{\Phi}_U(s) = \frac{(-1)^E}{s(s+1)\cdots(s+E-1)} \int_{1-1/U}^{1} \Phi_U^{(E)}(t)\, t^{s+E-1}\, dt,
+    \qquad |\widehat{\Phi}_U(s)| \ll_E U^{E-1}(1+|s|)^{-E}.
+  \]
+  \item[(ii)] We fix $U := X^{1/25}$, $Q_{\mathrm{Perron}} := 2/25$ for the truncation $|\operatorname{Im}(s)| > X^{Q_{\mathrm{Perron}}}$ in~\cite[(4.6)--(4.10)]{GaoZhao25b} (where $|t| \le X^\eps$ in~(4.10) stands for $|t| \le X^{Q_{\mathrm{Perron}}}$), $\eta := 1/100$ in~\cite[Corollary~2]{HeathBrown95}, and $\eps' := 1/1000$ in~\cite[(4.4)]{GaoZhao25b}. In the dyadic decomposition of~\cite[\S5]{GaoZhao25b}, the initial pieces $n = 1, 2$ with $e^n < 10$ are handled by enlarging the upper limit to $\max(10, e^n)$ before invoking~\cite[Proposition~5.1]{GaoZhao25b}.
+  \item[(iii)] When $1 \le Y < U$, the interval $(Y(1-1/U), Y]$ has length $< 1$ and contains at most one integer, contributing $\ll X \le XY^m$. When $U \le Y \le X$, writing $n_i = d_1 m_i^2$ with $d_1$ squarefree, the pairs $(m_1, m_2)$ in $[\sqrt{Y(1-1/U)/d_1}, \sqrt{Y/d_1}\,]^2$ number at most $(b-a+1)^2$ with $b - a \le \sqrt{Y/d_1}/U$: the diagonal $m_1 = m_2$ contributes $\ll Y/U$, while $m_1 \ne m_2$ requires $b - a \ge 1$, so $(b-a+1)^2 \le 4(b-a)^2$ and the off-diagonal contributes $\ll (Y/U^2)\sum_{d_1 \le Y} d_1^{-1} \ll (Y/U^2)\log Y \ll Y/U$. With $\eta = 1/100$, \cite[(6.2)]{GaoZhao25b} becomes
+  \[
+    \sums_{d \in \mathcal{F}_j} \Bigl|\sum_{n \le Y} \chi_d(n)\bigl(1-\Phi_U(n/Y)\bigr)\Bigr|^2
+    \;\ll\; (XY)^{\eta}(X+Y)\,\frac{Y}{U} \;\ll\; X^{1 - 1/50} Y,
+  \]
+  and Cauchy--Schwarz against~\cite[(6.4), (6.9)]{GaoZhao25b} ($\ll X Y^{2m-1} (\log X)^{O(1)}$) gives $X^{1-1/100} Y^m (\log X)^{O(1)} \ll X Y^m$.
+  \item[(iv)] On the horizontal Perron segments~\cite[(6.7)]{GaoZhao25b} ($\sigma \in [\frac12, 1 + \frac{1}{\log Y}]$, $10 \le Y \le X$), the unsmoothed bound of Lemma~\ref{lem:weak29} with $Q = 1$ and $2A = 4m-2$ gives $\sums_{d \in \mathcal{F}_j, |d|\le X} |L(\sigma \pm iY, \chi_d)|^{4m-2} \ll_m X (\log X)^{C_1(2m-1,\,2)}$.
+\end{enumerate}
+
+Finally, for $0 < m \le \frac{1+\sqrt{5}}{2}$, since $|\mathcal{D}(X)| \asymp X$, H\"older's inequality from $m = 1$ (Armon~\cite[Theorem~2]{Armon99}) gives
+\[
+  S_m^{\mathrm{prim}}(X, Y) \;\le\; |\mathcal{D}(X)|^{1-m}\bigl(S_1^{\mathrm{prim}}(X, Y)\bigr)^{m}
+  \;\ll_m\; X Y^m (\log X)^{m}
+  \qquad (0 < m \le 1),
+\]
+while H\"older's inequality from $m = 2$ (where $2 \cdot 2^2 - 2 + 1 = 7$) gives
+\[
+  S_m^{\mathrm{prim}}(X, Y) \;\le\; |\mathcal{D}(X)|^{1-m/2}\bigl(S_2^{\mathrm{prim}}(X, Y)\bigr)^{m/2}
+  \;\ll_m\; X Y^m (\log X)^{\frac{7}{2}m}
+  \qquad \Bigl(1 < m \le \frac{1+\sqrt{5}}{2}\Bigr). \qedhere
+\]
+\end{proof}
+
+\section{Euler-Product Lift to Imprimitive Characters}
+
+We now prove Theorem~\ref{thm:jutila}(2) and Corollaries~\ref{cor:mixed} and~\ref{cor:maximal-bv}.
+
+\begin{proof}[Proof of Theorem~\ref{thm:jutila}(2)]
+Every non-principal quadratic character $\chi \in S(X)$ of modulus $q \le X$ is uniquely induced by a primitive Kronecker character $\chi_d$ with $d \in \mathcal{D}(X)$, giving a bijection $\chi \leftrightarrow (d, r)$ with $q = |d| r$, $r \ge 1$, and $|d| r \le X$. Indeed, the induced character is non-principal for every $r \ge 1$: choosing $a$ with $\chi_d(a) = -1$ and solving $n \equiv a \pmod{|d|}$ and $n \equiv 1 \pmod p$ for each prime $p \mid r$ with $p \nmid |d|$ gives $\gcd(n, q) = 1$ and $\chi(n) = -1$. In particular, $|S(X)| = \frac{6}{\pi^2} X \log X + O(X)$.
+
+Assume first $m > \frac{1+\sqrt{5}}{2}$ (the same lift converges for all $m > \frac12$, and in particular yields $\mathcal{S}_1(X,Y) \ll XY(\log X)^2$ from Armon's bound $S_1^{\mathrm{prim}}(X,Y) \ll XY\log X$; the remaining range $0 < m \le \frac{1+\sqrt{5}}{2}$ follows afterwards by H\"older's inequality over $S(X)$). By M\"obius inversion,
+\[
+  \sum_{n \le Y} \chi(n) = \sum_{\substack{n \le Y \\ \gcd(n, r) = 1}} \chi_d(n)
+  = \sum_{u \mid r} \mu(u)\,\chi_d(u) \sum_{v \le Y/u} \chi_d(v).
+\]
+Writing $1 = u^{-\frac{1}{4m}} \cdot u^{\frac{1}{4m}}$ and applying H\"older's inequality with exponents $(2m, \frac{2m}{2m-1})$ over $u \mid r$, we obtain
+\[
+  \left|\sum_{n \le Y} \chi(n)\right|^{2m}
+  \;\le\; f_m(r) \sum_{u \mid r} \mu^2(u)\, u^{1/2} \left|\sum_{v \le Y/u} \chi_d(v)\right|^{2m},
+\]
+where the multiplicative function $f_m$ is given by
+\[
+  f_m(r) := \left(\sum_{u \mid r} \mu^2(u)\, u^{-\frac{1}{2(2m-1)}}\right)^{2m-1}
+  = \prod_{p \mid r} \left(1 + p^{-\frac{1}{2(2m-1)}}\right)^{2m-1}.
+\]
+Clearly $f_m(uw) \le f_m(u) f_m(w)$ for all $u, w \ge 1$. Writing $r = uw$ and summing over $|d| u w \le X$ (the inner sum vanishing for $u > Y$),
+\[
+  \mathcal{S}_m(X, Y) \;\le\; \sum_{u \le \min(X, Y)} \mu^2(u) f_m(u) u^{1/2}
+  \sum_{w \le X/u} f_m(w) \sums_{0 < |d| \le X/(uw)} \left|\sum_{v \le Y/u} \chi_d(v)\right|^{2m}.
+\]
+We bound the inner sum by Proposition~\ref{prop:prim} at $(X', Y') = \bigl(\frac{X}{uw}, \frac{Y}{u}\bigr)$ whenever $X' \ge 3$ and $Y' \ge 2$. The remaining boundary cases satisfy the same bound $X' Y'^m (\log X)^{O_m(1)}$: if $Y' < 1$ or $X' < 3$ the sum is empty; if $1 \le Y' < 2$ it reduces to $v = 1$ and contributes at most $X' \le X' Y'^m$; and if $3 \le X' \le X_0(m)$, periodicity gives $|\sum_{v \le Y'} \chi_d(v)| \le \sqrt{X'Y'}$. Since $S(X) = \emptyset$ for $2 \le X < 3$, we may assume $\log X \ge \log 3 > 1$, so
+\[
+  \mathcal{S}_m(X, Y) \;\ll_m\; X Y^m (\log X)^{2m^2 - m + 1}
+  \left(\sum_{u=1}^\infty \frac{\mu^2(u) f_m(u)}{u^{m + 1/2}}\right)
+  \left(\sum_{w \le X} \frac{f_m(w)}{w}\right).
+\]
+Set $\theta_m := \frac{1}{2(2m-1)} > 0$. Since $f_m(p^a) = f_m(p) = (1 + p^{-\theta_m})^{2m-1} \le 2^{2m-1}$ for all $a \ge 1$ and $m + \frac12 > 1$,
+\[
+  \sum_{u=1}^\infty \frac{\mu^2(u) f_m(u)}{u^{m + 1/2}}
+  = \prod_p \left(1 + \frac{f_m(p)}{p^{m+1/2}}\right) \;=\; O_m(1),
+\]
+while $f_m(p) = 1 + O_m(p^{-\theta_m})$ gives
+\[
+  \sum_{w \le X} \frac{f_m(w)}{w}
+  \;\le\; \prod_{p \le X} \left(1 + \frac{f_m(p)}{p} + \frac{f_m(p)}{p^2} + \cdots\right)
+  = \prod_{p \le X} \left(1 + \frac{1}{p} + O_m\!\left(p^{-1-\theta_m}\right)\right)
+  \;\ll_m\; \log X.
+\]
+Hence $\mathcal{S}_m(X, Y) \ll_m X Y^m (\log X)^{2m^2 - m + 2}$.
+
+Finally, at $m = 1$ the exponent $c_2(1) = 2$ is optimal on $S(X)$: taking $Y = X^{1/10}$ and restricting to $q = |d|r \le X$ with $r \le X^{1/2}$, the diagonal pairs $n_1 = \ell m_1^2$, $n_2 = \ell m_2^2 \le Y$ ($\ell$ squarefree, $\gcd(\ell m_1 m_2, q) = 1$) contribute $\gg (X \log X)(Y \log Y) \asymp X Y (\log X)^2$, while the off-diagonal terms are $o(XY)$.
+\end{proof}
+
+\begin{remark}\label{rem:lift-range}
+The Euler-product lift above converges for every real $m > \frac12$, since $m + \frac12 > 1$ and $\theta_m = \frac{1}{2(2m-1)} > 0$. For $0 < m \le \frac12$, the $u$-product diverges, which is why the small-$m$ range is obtained by H\"older's inequality over $S(X)$ after lifting.
+\end{remark}
+
+\begin{proof}[Proof of Corollary~\ref{cor:mixed}]
+For $D = 1$ this is Theorem~\ref{thm:jutila}(2). For $D \ge 2$, set $M := \sum_{j=1}^D m_j$ and $p_j := M/m_j > 1$, so that $\sum_{j=1}^D p_j^{-1} = 1$. Generalized H\"older's inequality and Theorem~\ref{thm:jutila}(2) give
+\[
+  \sum_{\chi \in S(X)} \prod_{j=1}^D \left|\sum_{n \le Y_j} \chi(n)\right|^{2m_j}
+  \le \prod_{j=1}^D \mathcal{S}_M(X, Y_j)^{\frac{m_j}{M}}
+  \ll_{\mathbf{m}} X \left(\prod_{j=1}^D Y_j^{m_j}\right) (\log X)^{c_2(M)}. \qedhere
+\]
+\end{proof}
+
+\begin{proof}[Proof of Corollary~\ref{cor:maximal-bv}]
+Since $S(X) = \emptyset$ for $2 \le X < 3$, assume $X \ge 3$. For $d \in \mathcal{D}(X)$ and $w \ge 0$, set $M_d(w) := \sup_{0 \le Z \le w} |\sum_{1 \le n \le Z} \chi_d(n)|$.
+
+Assume first $m > \frac{1+\sqrt{5}}{2}$ and fix $j \in \{1,\dots,6\}$. By periodicity, $M_d(Y) \le \min(Y, |d|)$ for all $Y \ge 1$. Hence the ranges $1 \le Y < 10$ and $3 \le X \le X_0(m)$ are immediate, while for $Y > X \ge X_0(m)$ periodicity yields $M_d(Y) = M_d(|d|) \le M_d(X)$, reducing to $Y = X$.
+
+Suppose now $X \ge X_0(m)$ and $10 \le Y \le X$. Set $\sigma_0 := 1 + \frac{1}{\log Y} \in (1, \frac32)$ and $T := X^{1/10} Y \le X^{11/10}$. For each integer $1 \le N \le \lfloor Y\rfloor$, let $Z := N + \frac12$. By Perron's formula~\cite[Corollary~5.3]{MV07},
+\[
+  \sum_{n=1}^N \chi_d(n) = \frac{1}{2\pi i} \int_{\sigma_0 - iT}^{\sigma_0 + iT} L(s,\chi_d)\frac{Z^s}{s}\,ds + R_d(Z),
+\]
+where, uniformly in $1 \le N \le \lfloor Y\rfloor$,
+\[
+  |R_d(Z)| \;\ll\; \sum_{Z/2 < n < 2Z} \frac{Z}{T|Z - n|} + \frac{4^{\sigma_0} + Z^{\sigma_0}}{T}\,\zeta(\sigma_0)
+  \;\ll\; \frac{Y\log Y}{X^{1/10} Y} \;\ll\; 1.
+\]
+Shifting the contour to $\operatorname{Re}(s) = \frac12$ (no pole since $d \neq 1$), using $|Z^{1/2+it}| \ll Y^{1/2}$, $|Z^{\sigma\pm iT}/(\sigma\pm iT)| \ll Y/T = X^{-1/10}$ on $[\frac12,\sigma_0]$, and $|L(\frac12 - it,\chi_d)| = |L(\frac12 + it,\chi_d)|$, we deduce
+\[
+  M_d(Y) \;\ll\; Y^{1/2}\!\int_0^T \frac{|L(\frac12+it,\chi_d)|}{t + 1}\,dt
+  \;+\; X^{-1/10}\!\!\sum_{\pm}\int_{1/2}^{\sigma_0} |L(\sigma \pm iT,\chi_d)|\,d\sigma \;+\; 1.
+\]
+We raise this to the $2m$-th power and sum over $d \in \mathcal{F}_j$, $|d| \le X$. For the horizontal integrals, H\"older's inequality on $[\frac12,\sigma_0]$ and the unsmoothed bound of Lemma~\ref{lem:weak29} with $2A = 2m$ and $Q = 2$ (as $T \le X^2$) give a contribution $\ll_m X^{-m/5} \cdot X(\log X)^{C_1(m,4)} \ll_m X \le X Y^m$.
+
+For the vertical integral, cover $[0, T]$ by the intervals $I_r := [e^{r-1}-1,\, e^r-1]$ for $1 \le r \le R := \lceil\log(T+1)\rceil \le 2\log X$, and set $\eps_0 := \frac{m^2 - m - 1}{6m} > 0$. Applying H\"older's inequality over $r$ with weight $r^{1 - \frac{1}{2m} + \eps_0}$ yields
+\[
+  \Bigl(\int_0^T \frac{|L(\frac12+it,\chi_d)|}{t+1}\,dt\Bigr)^{2m}
+  \;\ll_m\; \sum_{r=1}^R r^{2m - 1 + 2m\eps_0}\, e^{-2mr}
+  \Bigl(\int_0^{\max(10, e^r)} |L(\tfrac12+it,\chi_d)|\,dt\Bigr)^{2m}.
+\]
+Summing over $d \in \mathcal{F}_j$, $|d| \le X$, and applying the six-class version of~\cite[Proposition~5.1]{GaoZhao25b} with $k = 2$ (valid since $2m > 1+\sqrt{5} > 3$) and $E := \max(10, e^r) \ll X^{11/10}$, the three terms of~\cite[(5.1)]{GaoZhao25b} contribute respectively:
+(a) $\ll_m X(\log X)^{2m^2-m+1}\sum_{r\ge 1} r^{2m} e^{-(2m-2)r}(\log(r+2))^{O(1)} \ll_m X(\log X)^{2m^2-m+1}$;
+(b) $\ll_m X(\log X)^{2m^2-3m+3/2+o(1)}\sum_{r\ge 1} r^{2m} e^{-r}(\log(r+2))^{O(1)} \ll_m X(\log X)^{2m^2-m+1}$;
+(c) $\ll_m X(\log X)^{m^2-2m+2+o(1)} \sum_{r=1}^R r^{2m-1+2m\eps_0}(\log(r+2))^{O(1)} \ll_m X(\log X)^{m^2 + 2 + 2m\eps_0 + o(1)} \ll_m X(\log X)^{2m^2 - m + 1}$,
+because $(2m^2 - m + 1) - (m^2 + 2) = m^2 - m - 1 = 6m\eps_0 > 2m\eps_0$. Multiplying by $Y^m$ gives $\sum_{d \in \mathcal{D}(X)} M_d(Y)^{2m} \ll_m X Y^m(\log X)^{2m^2-m+1}$ for all $X \ge 3$, $Y \ge 1$, and $m > \frac{1+\sqrt{5}}{2}$.
+
+For $\chi = \chi_d\chi_{0,r} \in S(X)$ and $1 \le Z \le Y$, M\"obius inversion gives $|\sum_{n \le Z} \chi(n)| \le \sum_{u \mid r,\, u \le Y} \mu^2(u)\, M_d(Y/u)$. Taking the maximum over $Z \le Y$ and repeating the Euler-product lift from the proof of Theorem~\ref{thm:jutila}(2) yields the maximal bound on $S(X)$ with $c_2(m) = 2m^2 - m + 2$ for $m > \frac{1+\sqrt{5}}{2}$ (in particular $c_2(2) = 8$). For $0 < m \le \frac{1+\sqrt{5}}{2}$, H\"older's inequality from $m_0 = 2$ with $|S(X)| \ll X\log X$ gives
+\[
+  \sum_{\chi \in S(X)} \Bigl(\max_{1 \le Z \le Y}\Bigl|\sum_{n \le Z}\chi(n)\Bigr|\Bigr)^{2m}
+  \;\le\; |S(X)|^{1 - m/2}\Bigl(\sum_{\chi \in S(X)} \max_{1 \le Z \le Y}\Bigl|\sum_{n\le Z}\chi(n)\Bigr|^4\Bigr)^{m/2}
+  \;\ll_m\; X Y^m (\log X)^{1 + \frac{7}{2}m}.
+\]
+Finally, setting $S_\chi(n) := \sum_{k=1}^n \chi(k)$ and $N_Y := \lfloor Y\rfloor$, summation by parts $\sum_{n=1}^{N_Y} a_n \chi(n) = a_{N_Y} S_\chi(N_Y) + \sum_{n=1}^{N_Y - 1} (a_n - a_{n+1}) S_\chi(n)$ gives $|\sum_{n \le Y} a_n\chi(n)| \le V_a(Y)\max_{1 \le Z \le Y}|\sum_{n \le Z}\chi(n)|$, proving the second inequality.
+\end{proof}
+
+\section{Theta Functions and Twisted Quadratic Riemann Series}
+
+\begin{proof}[Proof of Theorem~\ref{thm:theta}]
+The lower bound for all even integers $k \ge 2$ is unconditional by Munsch--Toma~\cite[Theorem~6]{MunschToma25}. The matching upper bound for every integer $k \ge 2$ is~\cite[Theorem~7]{MunschToma25} under GRH (and already unconditional for $k = 2$ by~\cite[Theorem~9]{MunschToma25}), now made unconditional by Theorem~\ref{thm:GRH}. While the proof in~\cite{MunschToma25} invokes~\cite[Corollary~1.2]{GaoZhao25b} on $\mathcal{F}_5$, replacing it by our shifted-moment bound on $\mathcal{F}_1, \mathcal{F}_3, \mathcal{F}_5$ extends the upper bound to all $0 < d \le X$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:multifractal}]
+For part~(1), set $W(u) := u^{-\alpha}\Phi(u) \in C_c^\infty((1,2))$, which is non-negative and not identically zero. Then
+\[
+  W_\psi(R_{2,\chi_d})(0; N^{-2}) = N^{-\alpha} \sum_{n=1}^\infty \chi_d(n)\, W\!\left(\frac{n}{N}\right).
+\]
+By Munsch--Toma~\cite[Theorem~4]{MunschToma25} combined with Theorem~\ref{thm:GRH} and our shifted-moment bound on $\mathcal{F}_1, \mathcal{F}_3, \mathcal{F}_5$, we have for every integer $k \ge 2$ and all large $X, N$,
+\[
+  \sums_{0 < d \le X} \left|\sum_{n=1}^\infty \chi_d(n)\, W\!\left(\frac{n}{N}\right)\right|^k
+  \;\ll_{k, W}\; X N^{k/2} (\log X)^{\frac{k(k-1)}{2}}.
+\]
+This extends to all $X, N \ge 2$: for $X < 5$ the set $\mathcal{D}^+(X)$ is empty; for $5 \le X \le X_0(k,W)$, periodicity and summation by parts give $|\sum_n \chi_d(n) W(n/N)| \le d\,\mathrm{Var}(W) \ll_{k,W} 1 \le N^{1/2}$; and for $N \ge X$, Armon's bound and summation by parts yield $\ll_W X^{1+k/2} \le X N^{k/2}$ (cf.~\cite[Remark~5]{MunschToma25}). Multiplying by $X^{-1} N^{-k\alpha}$ and noting $N^{k/2 - k\alpha} = (N^{-2})^{k\frac{2\alpha-1}{4}}$ establishes the upper bound.
+
+For the lower bound when $k \ge 2$ is even and $X^\eps \ll N \ll X^{1-\delta}$ (so $\log X \asymp \log N$), we follow the Rudnick--Soundararajan method of~\cite[\S4.1]{MunschToma25} on $\mathcal{F}_5$ under Theorem~\ref{thm:GRH}. Fix $\eta > 0$ with $N^{(k+1)\eta} \le X^{\delta/2}$ and put $M(\chi_d) := \sum_{m \le N^\eta} \chi_d(m)$. By~\cite[Lemma~17]{MunschToma25},
+\[
+  S_2 := \sums_{\substack{d \in \mathcal{F}_5 \\ d \le X}} |M(\chi_d)|^k \;\ll_{k,\eta}\; X N^{\eta k/2}(\log X)^{\frac{k(k-1)}{2}}.
+\]
+In $S_1 := \sums_{d \in \mathcal{F}_5,\, d \le X} \bigl(\sum_{n\ge 1} \chi_d(n)W(n/N)\bigr) M(\chi_d)^{k-1}$, expanding $n \in (N,2N)$ and $m_i \le N^\eta$ and shifting the contour of Lemma~\ref{lem:six-classes} ($k=0$) using GRH--Lindel\"of replaces $n^{1/4+\eps'}$ by $n^{\eps'}$, yielding an off-square error $O(X^{1/2+\eps'} N^{1+O(\eta)}) = o(X N^{1/2})$. On the diagonal $n m_1\cdots m_{k-1} = \square$ (odd arguments), writing $m_1\cdots m_{k-1} = r s^2$ ($r$ squarefree) forces $n = r t^2$ with
+\[
+  \sum_{t \text{ odd}} W\!\left(\frac{r t^2}{N}\right)
+  = \frac{1}{4}\sqrt{\frac{N}{r}}\left(\int_1^2 W(u)u^{-1/2}\,du + O\Bigl(\sqrt{\frac{r}{N}}\Bigr)\right)
+  \;\asymp_W\; \sqrt{\frac{N}{r}},
+\]
+since $W \ge 0$ and $W \not\equiv 0$. Summing over $(m_i)$ as in~\cite[Lemma~18]{MunschToma25} yields $S_1 \gg_{k,W,\eta} X N^{1/2} N^{\eta(k-1)/2}(\log X)^{\frac{k(k-1)}{2}}$, and H\"older's inequality $|S_1|^k S_2^{-(k-1)}$ gives the desired lower bound on $\mathcal{F}_5$, hence on $\mathcal{D}^+(X)$ by positivity.
+
+For part~(2), let $A_d(t) := \sum_{n \le t} \chi_d(n)$, $g_y(t) := t^{-\alpha}(1 - e^{-t^2 y})$ ($t \ge 1$, $0 < y \le 1$), and $N := y^{-1/2} \ge 1$. For $\frac12 < \alpha \le 1$ and $d \ne 1$, the series $R_{2,\chi_d}^{\mathrm{Abel}}(0) = L(\alpha, \chi_d)$ converges conditionally (and absolutely for $\alpha > 1$), and $|A_d(t)| \le |d|$ ensures $A_d(t) g_y(t) \to 0$ as $t \to \infty$. Integration by parts gives
+\[
+  R_{2,\chi_d}^{\mathrm{Abel}}(0) - R_{2,\chi_d}^{\mathrm{Abel}}(y) = -\int_1^\infty A_d(t)\, g'_y(t)\, dt.
+\]
+We have $|g'_y(t)| \ll_\alpha y t^{1-\alpha}$ on $[1, N]$ (using $1 - e^{-u} \le u$) and $|g'_y(t)| \ll_\alpha t^{-\alpha-1} + y t^{1-\alpha} e^{-t^2 y}$ on $[N, \infty)$. By Minkowski's integral inequality in $L^{2m}(\mathcal{D}(X))$ ($2m \ge 2$) and Proposition~\ref{prop:prim} (with $A_d(t) = 1$ on $[1, 2)$),
+\begin{align*}
+  &\left(\sums_{0 < |d| \le X} \bigl|R_{2,\chi_d}^{\mathrm{Abel}}(y) - R_{2,\chi_d}^{\mathrm{Abel}}(0)\bigr|^{2m}\right)^{\frac{1}{2m}}
+  \;\le\; \int_1^\infty S_m^{\mathrm{prim}}(X, t)^{\frac{1}{2m}}\, |g'_y(t)|\, dt \\
+  &\quad\ll_{m,\alpha} X^{\frac{1}{2m}}(\log X)^{\gamma(m)}
+  \left( y \int_1^N t^{\frac{3}{2}-\alpha}\, dt + \int_N^\infty t^{-\alpha - \frac{1}{2}}\, dt + y \int_N^\infty t^{\frac{3}{2}-\alpha} e^{-t^2 y}\, dt \right).
+\end{align*}
+For $\frac{1}{2} < \alpha < \frac{5}{2}$, all three integrals are $O_\alpha(N^{\frac{1}{2}-\alpha}) = O_\alpha(y^{\frac{2\alpha-1}{4}})$ (substituting $u = t^2 y$ in the third gives $y^{\frac{2\alpha-1}{4}} \int_1^\infty u^{\frac{1}{4}-\frac{\alpha}{2}} e^{-u}\,du$). For $\alpha = \frac{5}{2}$, the first integral gives $y(1 + \log N) \asymp y(1 + \log(1/y))$. Raising to the $2m$-th power and dividing by $X$ completes the proof.
+\end{proof}
+
+\section{Concluding Remarks}
+
+Three directions remain open for further work. First, while Lemma~\ref{lem:six-classes} and the Euler-product lift of Section~3 do not depend on GRH, both~\cite[Theorem~1.1]{GaoZhao25b} and Lemma~\ref{lem:weak29} rely on Theorem~\ref{thm:GRH} through the Soundararajan--Harper--Munsch upper bound for $\log|L(\sigma+it,\chi_d)|$~\cite[Proposition~2.3]{Munsch17} and Lindel\"of bounds on the horizontal Perron segments; a proof of~\eqref{eq:jutila} for $m \ge 2$ independent of Theorem~\ref{thm:GRH} remains unknown. Second, for unsmoothed sums, lowering the logarithmic exponent $c_2(m) = 2m^2 - m + 2$ ($m \ge 2$) toward the conjectural value $m(2m-1) + 1$, as well as proving matching lower bounds for odd integers $k \ge 3$ in Theorems~\ref{thm:theta} and~\ref{thm:multifractal}(1), remains open. Third, formalizing the six classical analytic hypotheses in \texttt{GZMergeAtoms} from first principles in Mathlib would remove the remaining literature inputs from \texttt{gz\_merged.lean}.
+
+\bigskip
+\noindent\textbf{Data and code availability.} The companion Lean~4 formalization (\texttt{gz\_merged.lean}, Lake configuration, and archived \texttt{grh-compact} sources) is deposited on Zenodo, \texttt{doi:10.5281/zenodo.24745418}; running \texttt{lake build} followed by \texttt{lake env lean gz\_merged.lean} reproduces the kernel verification and \texttt{\#print axioms} output described in Remark~\ref{rem:lean-scope}.
+
+\medskip
+\noindent\textbf{Declaration of AI use.} AI tools (Devin and Gemini) were used under the author's direction to assist with the Lean~4 formalization, verify technical details and references, and polish the exposition. All mathematical proofs, formal statements, and citations were independently checked by the author, who takes full responsibility for the content of this paper.
+
+\medskip
+\noindent\textbf{Funding and competing interests.} The author received no external funding and declares no competing interests.
+
+\bigskip
+\begin{thebibliography}{99}
+\bibitem{Alpoge26} L.~Alp\"oge, \emph{Formalization of GRH for Dirichlet $L$-functions} (Nov.~2026, with AI assistance from Claude); Lean~4 codebase \texttt{lsernau/grh-lean}, commit \texttt{72fead10} (Nov.~25, 2026).
+\bibitem{Armon99} M.~V.~Armon, \emph{Averages of real character sums}, J.~Number Theory \textbf{77} (1999), 209--226.
+\bibitem{FrommGoldmakher19} E.~Fromm and L.~Goldmakher, \emph{Improving the Burgess bound via P\'olya--Vinogradov}, Proc.~Amer.~Math.~Soc. \textbf{147} (2019), 461--466.
+\bibitem{GaoZhao25a} P.~Gao and L.~Zhao, \emph{Bounds for moments of quadratic Dirichlet character sums}, Bull.~Aust.~Math.~Soc. \textbf{111} (2025), 43--47 (\texttt{arXiv:2403.14634}).
+\bibitem{GaoZhao25b} P.~Gao and L.~Zhao, \emph{Shifted moments of quadratic Dirichlet $L$-functions}, Canad.~Math.~Bull. (2025) (\texttt{arXiv:2406.18024v2}).
+\bibitem{HeathBrown95} D.~R.~Heath-Brown, \emph{A mean value estimate for real character sums}, Acta Arith. \textbf{72} (1995), 235--275.
+\bibitem{IK04} H.~Iwaniec and E.~Kowalski, \emph{Analytic Number Theory}, American Mathematical Society Colloquium Publications \textbf{53}, American Mathematical Society, Providence, RI, 2004.
+\bibitem{Jutila73a} M.~Jutila, \emph{On character sums and class numbers}, J.~Number Theory \textbf{5} (1973), 203--214.
+\bibitem{Jutila73b} M.~Jutila, \emph{On sums of real characters}, Trudy Mat.~Inst.~Steklov. \textbf{132} (1973), 247--250.
+\bibitem{LamzouriMangerel22} Y.~Lamzouri and A.~P.~Mangerel, \emph{Large odd order character sums and improvements of the P\'olya--Vinogradov inequality}, Trans.~Amer.~Math.~Soc. \textbf{375} (2022), 3759--3793.
+\bibitem{MV07} H.~L.~Montgomery and R.~C.~Vaughan, \emph{Multiplicative Number Theory I. Classical Theory}, Cambridge Studies in Advanced Mathematics \textbf{97}, Cambridge University Press, 2007.
+\bibitem{MV77} H.~L.~Montgomery and R.~C.~Vaughan, \emph{Exponential sums with multiplicative coefficients}, Invent.~Math. \textbf{43} (1977), 69--82.
+\bibitem{Munsch17} M.~Munsch, \emph{Shifted moments of $L$-functions and moments of theta functions}, Mathematika \textbf{63} (2017), no.~1, 196--212.
+\bibitem{MunschToma25} M.~Munsch and Y.~Toma, \emph{Bounds for moments of quadratic character sums and theta functions}, Bull. Sci. Math. 210 (2026), art.~103806 (\texttt{arXiv:2503.05269}).
+\bibitem{Virtanen02} H.~Virtanen, \emph{The mean fourth power of real character sums}, Acta Arith. \textbf{103} (2002), 249--257.
+\end{thebibliography}
+
+\bigskip
+\noindent Fr\'ed\'eric Gaudin, \texttt{frederic.gaudin@unicaen.fr}
+
+\end{document}

@@ -1,0 +1,45 @@
+NOTICE - Jutila (1973) formal reduction, Lean 4 artifact
+
+gz_merged.lean: monolithic Lean 4 file (10797 lines, md5
+877a8bc6aa81d2e7eb3c150392dc72c0). Reduces Jutila's 1973 moment
+conjecture (all real m > 0, all X,Y >= 2) to six explicit analytic
+estimates (structure GZMergeAtoms). Kernel-verified:
+lake env lean -> EXIT 0, zero sorry, axioms
+[propext, Classical.choice, Quot.sound].
+
+Reproduction (self-contained):
+  The bundled lean-toolchain (leanprover/lean4:v4.35.0) and
+  lakefile.toml pin every dependency:
+    GRH      = github.com/lsernau/grh-lean @ 72fead102f66, subDir
+               "grh-compact" (provides `import Main`, the proved
+               Dirichlet GRH LFunction_ne_zero_of_half_lt_re)
+    mathlib4 = rev 56a005855ea17e0b0958f73ec801ae140b0a1679 (transitive)
+  Place lean-toolchain, lakefile.toml, lake-manifest.json and
+  gz_merged.lean in one directory (lake-manifest.json pins the
+  exact resolved revisions of GRH/mathlib/plausible/etc., so lake
+  cannot pull a newer incompatible revision), then:
+    lake exe cache get   (mathlib prebuilt objects)
+    lake build           (builds GRH libs + the artifact target)
+    lake env lean gz_merged.lean   (re-elaborates, prints #print axioms)
+
+Offline fallback (self-sufficiency):
+  vendor/grh-lean-72fead10-grh-compact.tar.gz (~2.6 MB) contains the
+  full source of lsernau/grh-lean @72fead10 (LICENSE + README.md +
+  grh-compact/, incl. grh-compact/LICENSE, NOTICE, and ATTRIBUTION.md, per
+  the Apache-2.0 redistribution terms). If github.com/lsernau/
+  grh-lean ever disappears: extract the tarball under vendor/ and
+  replace in lakefile.toml the lines
+    git = "https://github.com/lsernau/grh-lean"
+    rev = "72fead102f663d5c7a407964a13dc0cf9d977207"
+    subDir = "grh-compact"
+  by
+    path = "vendor/grh-compact"
+  The only remaining external dependencies are then the Lean
+  toolchain v4.35.0 and mathlib4 @56a00585 (both institutionally
+  archived on Software Heritage). As a last resort (Mathlib alone),
+  replacing the two lines `import Main` / the `grh_dirichlet` call
+  by an explicit hypothesis lets all other ~10,795 lines replay.
+
+License: Apache-2.0 for code; manuscript CC-BY-4.0.
+Author: Frédéric Gaudin (Lean 4 formalization assisted by Devin
+and Gemini; all proofs kernel-checked).
