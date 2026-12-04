@@ -1,11 +1,11 @@
 cff-version: 1.2.0
 message: "If you use this artifact, please cite it as below."
-title: "Formal reduction of Jutila's 1973 moment conjecture to six classical analytic estimates (Lean 4 / Mathlib, kernel-verified)"
+title: "Jutila 1973 moment conjecture: Lean-verified reduction and sharp-exponent manuscript v2 (2m^2-m)"
 authors:
   - family-names: Gaudin
     given-names: Frédéric
 version: 2.0.0
-date-released: 2026-12-01
+date-released: 2026-12-03
 license: Apache-2.0
 identifiers:
   - type: doi

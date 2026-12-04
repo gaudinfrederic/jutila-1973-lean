@@ -5,6 +5,33 @@ classical analytic estimates, kernel-verified in Lean 4 / Mathlib.
 
 Companion Zenodo record (manuscript + artifact): `doi:10.5281/zenodo.24745418`.
 
+## v2.0.0 (2026-12-03) - sharp exponent manuscript
+
+This version adds the v2 mathematical manuscript `jutila_moments.pdf/.tex`.
+Building on the v1 reduction, the manuscript works out the sharp
+logarithmic exponent `2m^2-m` (primitive fundamental discriminants, all
+real `m>1`, all `Y>=2`), the `+1` lift on the imprimitive family `S(X)`,
+small-`m` bounds, and the matching lower bound giving the **exact order**
+`XY^m(log X)^{2m^2-m}` on the window `X^eps <= Y <= X^{1-alpha}`
+(unconditionally for `Y <= X^{2/3-alpha}`), proved by a bilinear
+resonator architecture whose per-component verification depth is stated
+plainly in the manuscript appendix "verification status".
+
+It also adds `gz_sharp_bricks.lean`, a supplementary kernel-checked
+formalization of the v2 combinatorial/algebraic bookkeeping (monotone
+simplex identities, Abel telescoping, cluster-weight bounds). Status:
+compiles exit 0; 5 specification `sorry`s remain and are enumerated in
+`LEAN_ARTIFACT.md` — it is a specification artifact, not a finished
+certificate of the sharp theorem. `gz_merged.lean` (v1) is unchanged
+and remains zero-sorry.
+
+Errata pass (same day, external audit + independent re-derivation):
+the dyadic-tail proof of the m=7/4 lemma was rewritten (integer-moment
+interpolation valid for r<=8), a vestigial exponent gamma(m) in the
+multifractal theorem corrected, Gauss/Ramanujan sum tau_k formulas
+repaired, and the lower bound was first excised, then reinstated in
+corrected form via the bilinear resonator (Section sec:lower).
+
 ## The artifact
 
 `gz_merged.lean` — 10 797 lines, single file, namespace
@@ -56,7 +83,9 @@ lake env lean gz_merged.lean   # exit 0
 
 ## Layout
 
-- `gz_merged.lean` — the artifact (project root, compiled via `lake env lean`)
+- `gz_merged.lean` — the v1 artifact (project root, compiled via `lake env lean`)
+- `gz_sharp_bricks.lean` — v2 supplementary combinatorial bricks (5 specification sorrys)
+- `jutila_moments.tex` / `jutila_moments.pdf` — v2 manuscript (sharp exponent)
 - `LEAN_ARTIFACT.md` — artifact report (architecture, atom table,
   regime coverage, honest limitations)
 - `verification/` — kernel log extract (axioms, errors)

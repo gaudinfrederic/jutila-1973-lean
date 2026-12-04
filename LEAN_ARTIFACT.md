@@ -179,3 +179,26 @@ form and extending `perron_smoothed` to `Icc 0 X`.
 ---
 
 *File: `gz_merged.lean` (md5 `877a8bc6`)*
+
+## v2.0.0 (2026-12-03) - supplementary sharp bricks
+
+`gz_sharp_bricks.lean` formalizes the pure combinatorial/algebraic
+backbone of the v2 sharp-exponent manuscript: monotone simplex FTC
+identities, Abel telescoping / partial summation, ray decomposition
+and mass identities, cluster-weight vector bounds, and the exponent
+bookkeeping `(k+a)^2-(k+a))/2 = 2m^2-m` at `2m=k+a`, plus the
+`A0(m)=4m^2-6m+1 <= 11/4 < 3` edge-saving arithmetic used in the
+bootstrapped Holder interpolation (proof order (i)->(ii)).
+
+Status (VPS kernel check, leanprover/lean4:v4.35.0):
+- compiles exit 0;
+- 5 specification `sorry`s remain: `monotone_simplex_ftc_identity`,
+  `monotone_simplex_dyadic_hoelder_bound`,
+  `shellD_indicator_cluster_identity`, `cluster_weight_indicator_bound`,
+  `cluster_weight_vector_bound`;
+- therefore it is a specification artifact enumerating the exact
+  combinatorial statements used by the manuscript, NOT a finished
+  kernel certificate of the sharp theorem. The v1 `gz_merged.lean`
+  is unchanged and remains zero-sorry.
+
+

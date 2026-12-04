@@ -43,3 +43,11 @@ Offline fallback (self-sufficiency):
 License: Apache-2.0 for code; manuscript CC-BY-4.0.
 Author: Frédéric Gaudin (Lean 4 formalization assisted by Devin
 and Gemini; all proofs kernel-checked).
+
+v2.0.0 (2026-12-03) additions:
+- jutila_moments.tex/pdf: v2 manuscript (sharp exponent 2m^2-m;
+  verification depth per component stated in its appendix).
+- gz_sharp_bricks.lean: supplementary v2 combinatorial bricks;
+  compiles exit 0 with 5 specification sorrys enumerated in
+  LEAN_ARTIFACT.md. gz_merged.lean v1 is unchanged (zero sorry).
+
